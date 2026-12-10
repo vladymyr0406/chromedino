@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>chrome://dino</title>
+    <style>
+        /* Базовые стили без внешних зависимостей для мгновенной и безотказной загрузки */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #ffffff;
+            color: #535353;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color 0.6s ease, color 0.6s ease;
+        }
+
+        body.night-mode {
+            background-color: #202124;
+            color: #e8eaed;
+        }
+
+        /* Контейнер игрового поля по центру экрана */
+        #gameWrapper {
+            width: 100%;
+            max-width: 720px;
+            height: 200px;
+            padding: 0 16px;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            cursor: default;
+        }
+
+        /* Секретное плавающее окно настроек (скрыто по умолчанию) */
+        .stealth-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(1);
+            z-index: 100;
+            width: 92%;
+            max-width: 420px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 0, 0, 0.14);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22);
+            padding: 20px;
+            color: #222222;
+            opacity: 1;
+            transition: opacity 0.18s ease, transform 0.18s ease;
+        }
+
+        .stealth-modal.hidden-modal {
+            opacity: 0;
+            transform: translate(-50%, -48%) scale(0.96);
+            pointer-events: none;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        }
+
+        .modal-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background-color: #10b981;
+            transition: background-color 0.2s ease;
+        }
+
+        .status-dot.paused {
+            background-color: #f59e0b;
+        }
+
+        .status-dot.failing {
+            background-color: #ef4444;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .btn-close {
+            font-size: 11px;
+            font-weight: 500;
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(0, 0, 0, 0.06);
+            color: #333333;
+            cursor: pointer;
+        }
+
+        .btn-close:hover {
+            background: rgba(0, 0, 0, 0.12);
+        }
+
+        .section-group {
+            margin-bottom: 14px;
+        }
+
+        .section-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 500;
+            color: #555555;
+            margin-bottom: 6px;
+        }
+
+        .skill-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .skill-btn {
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            background: #f8f9fa;
+            color: #333333;
+            font-size: 12px;
+            font-weight: 500;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .skill-btn:hover {
+            background: #eef0f2;
+        }
+
+        .skill-btn.active {
+            background: #202124;
+            color: #ffffff;
+            border-color: #202124;
+        }
+
+        .skill-btn small {
+            display: block;
+            font-size: 10px;
+            opacity: 0.72;
+            margin-top: 2px;
+        }
+
+        .action-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .action-btn {
+            padding: 9px 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            background: #ffffff;
+            color: #222222;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .action-btn:hover {
+            background: #f3f4f6;
+        }
+
+        .action-btn.active-toggle {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+        }
+
+        .action-btn.danger-btn {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #991b1b;
+        }
+
+        .action-btn.danger-btn:hover {
+            background: #fee2e2;
+        }
+
+        .action-btn.warn-btn {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+
+        .action-btn.warn-btn:hover {
+            background: #fef3c7;
+        }
+
+        .cheatsheet {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 11px;
+            color: #555555;
+            line-height: 1.6;
+        }
+
+        .cheatsheet-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        kbd {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 5px;
+            background: #ffffff;
+            border: 1px solid #d1d5db;
+            color: #111827;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Чистое игровое поле по центру (без текста, иконок и лишних элементов) -->
+    <div id="gameWrapper">
+        <canvas id="dinoCanvas"></canvas>
+    </div>
+
+    <!-- Секретная панель управления (вызывается по Shift+H или тройному клику по полю) -->
+    <div id="stealthModal" class="stealth-modal hidden-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+            <div class="modal-title-wrap">
+                <span id="statusDot" class="status-dot"></span>
+                <h2 id="modalStatusTitle" class="modal-title">Автопилот: Активен</h2>
+            </div>
+            <button id="closeModalBtn" class="btn-close">Скрыть (Esc)</button>
+        </div>
+
+        <!-- Выбор уровня игры -->
+        <div class="section-group">
+            <div class="section-label">
+                <span>Уровень игры бота</span>
+            </div>
+            <div class="skill-grid" id="skillGrid">
+                <button class="skill-btn" data-skill="novice">
+                    Новичок
+                    <small>~300–700 очков</small>
+                </button>
+                <button class="skill-btn active" data-skill="human">
+                    Обычный человек
+                    <small>~500–1400 очков</small>
+                </button>
+                <button class="skill-btn" data-skill="pro">
+                    Опытный
+                    <small>~1500–3000 очков</small>
+                </button>
+                <button class="skill-btn" data-skill="manual">
+                    Ручной режим
+                    <small>Без бота (Клавиатура)</small>
+                </button>
+            </div>
+        </div>
+
+        <!-- Быстрые действия для обзвона -->
+        <div class="action-grid">
+            <button id="triggerFailBtn" class="action-btn danger-btn">
+                💥 Ошибиться сейчас (F)
+            </button>
+            <button id="stopCraneBtn" class="action-btn warn-btn">
+                🛑 Стоп-кран (P)
+            </button>
+            <button id="autoRestartBtn" class="action-btn active-toggle">
+                🔄 Авто-рестарт: Вкл
+            </button>
+            <button id="soundToggleBtn" class="action-btn">
+                🔇 Звук: Выкл
+            </button>
+        </div>
+
+        <!-- Шпаргалка по скрытым горячим клавишам -->
+        <div class="cheatsheet">
+            <div class="cheatsheet-row">
+                <span>Открыть / скрыть это меню:</span>
+                <span><kbd>Shift + H</kbd> или 3 клика</span>
+            </div>
+            <div class="cheatsheet-row">
+                <span>Специально проиграть сейчас:</span>
+                <span><kbd>F</kbd> или <kbd>Num 1</kbd></span>
+            </div>
+            <div class="cheatsheet-row">
+                <span>Остановить бота и авто-рестарт:</span>
+                <span><kbd>P</kbd></span>
+            </div>
+            <div class="cheatsheet-row">
+                <span>Ручное управление:</span>
+                <span><kbd>Пробел</kbd> / <kbd>↑</kbd> / <kbd>↓</kbd></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API) — РЕТРО 8-БИТНЫЕ ЗВУКИ CHROME DINO
+         * ============================================================================
+         */
+        class DinoSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) {
+                    this.init();
+                }
+                return this.enabled;
+            }
+
+            playJump() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(185, now);
+                    osc.frequency.exponentialRampToValueAtTime(530, now + 0.085);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.085);
+                } catch (e) {}
+            }
+
+            playScore() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(987.77, now);
+                    osc.frequency.setValueAtTime(1318.51, now + 0.075);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.setValueAtTime(0.05, now + 0.075);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.24);
+                } catch (e) {}
+            }
+
+            playGameOver() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(165, now);
+                    osc.frequency.linearRampToValueAtTime(70, now + 0.18);
+                    gain.gain.setValueAtTime(0.07, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } catch (e) {}
+            }
+        }
+
+        /**
+         * ============================================================================
+         * ПИКСЕЛЬНЫЕ СПРАЙТЫ (ТОЧНАЯ КОПИЯ ОРИГИНАЛЬНОГО T-REX RUNNER)
+         * ============================================================================
+         */
+        const SPRITES = {
+            dinoRun1: [
+                "          XXXXXXXX  ",
+                "         XXXXXXXXXX ",
+                "         XX XXXXXXX ",
+                "         XXXXXXXXXX ",
+                "         XXXXXXXXXX ",
+                "         XXXXX      ",
+                "         XXXXXXXX   ",
+                "X       XXXXXX      ",
+                "X      XXXXXXX      ",
+                "XX    XXXXXXXXXX    ",
+                "XXX  XXXXXXXXX X    ",
+                "XXXXXXXXXXXXXX      ",
+                " XXXXXXXXXXXXX      ",
+                "  XXXXXXXXXXX       ",
+                "   XXXXXXXXX        ",
+                "    XXXX XX         ",
+                "    XX    XX        ",
+                "    XX              ",
+                "    XXX             "
+            ],
+            dinoRun2: [
+                "          XXXXXXXX  ",
+                "         XXXXXXXXXX ",
+                "         XX XXXXXXX ",
+                "         XXXXXXXXXX ",
+                "         XXXXXXXXXX ",
+                "         XXXXX      ",
+                "         XXXXXXXX   ",
+                "X       XXXXXX      ",
+                "X      XXXXXXX      ",
+                "XX    XXXXXXXXXX    ",
+                "XXX  XXXXXXXXX X    ",
+                "XXXXXXXXXXXXXX      ",
+                " XXXXXXXXXXXXX      ",
+                "  XXXXXXXXXXX       ",
+                "   XXXXXXXXX        ",
+                "    XX  XXXX        ",
+                "    XX    XX        ",
+                "          XX        ",
+                "          XXX       "
+            ],
+            dinoJump: [
+                "          XXXXXXXX  ",
+                "         XXXXXXXXXX ",
+                "         XX XXXXXXX ",
+                "         XXXXXXXXXX ",
+                "         XXXXXXXXXX ",
+                "         XXXXX      ",
+                "         XXXXXXXX   ",
+                "X       XXXXXX      ",
+                "X      XXXXXXX      ",
+                "XX    XXXXXXXXXX    ",
+                "XXX  XXXXXXXXX X    ",
+                "XXXXXXXXXXXXXX      ",
+                " XXXXXXXXXXXXX      ",
+                "  XXXXXXXXXXX       ",
+                "   XXXXXXXXX        ",
+                "    XX   XX         ",
+                "    XX   XX         ",
+                "    XX   XX         ",
+                "    XXX  XXX        "
+            ],
+            dinoCrash: [
+                "          XXXXXXXX  ",
+                "         XXXXXXXXXX ",
+                "         X  XXXXXXX ",
+                "         X XXXXXXXX ",
+                "         XXXXXXXXXX ",
+                "         XXXXX      ",
+                "         XXXXXXXX   ",
+                "X       XXXXXX      ",
+                "X      XXXXXXX      ",
+                "XX    XXXXXXXXXX    ",
+                "XXX  XXXXXXXXX X    ",
+                "XXXXXXXXXXXXXX      ",
+                " XXXXXXXXXXXXX      ",
+                "  XXXXXXXXXXX       ",
+                "   XXXXXXXXX        ",
+                "    XX   XX         ",
+                "    XX   XX         ",
+                "    XX   XX         ",
+                "    XXX  XXX        "
+            ],
+            dinoDuck1: [
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "X      XXXXXXXXXXXX ",
+                "XX   XXXXXXXXXXXXXXXX",
+                "XXXXXXXXXXXXXXXXX XXX",
+                "XXXXXXXXXXXXXXXXXXXXX",
+                " XXXXXXXXXXXXXXX     ",
+                "  XXXXXXXXXXXX       ",
+                "   XXXX XX           ",
+                "   XX    XX          ",
+                "   XX                ",
+                "   XXX               "
+            ],
+            dinoDuck2: [
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "                    ",
+                "X      XXXXXXXXXXXX ",
+                "XX   XXXXXXXXXXXXXXXX",
+                "XXXXXXXXXXXXXXXXX XXX",
+                "XXXXXXXXXXXXXXXXXXXXX",
+                " XXXXXXXXXXXXXXX     ",
+                "  XXXXXXXXXXXX       ",
+                "   XX  XXXX          ",
+                "   XX    XX          ",
+                "         XX          ",
+                "         XXX         "
+            ],
+            cactusSmall: [
+                "    XX    ",
+                "   XXXX   ",
+                "   XXXX   ",
+                "X  XXXX  X",
+                "XX XXXX XX",
+                "XX XXXX XX",
+                "XXXXXXXXXX",
+                " XXXXXXXX ",
+                "   XXXX   ",
+                "   XXXX   ",
+                "   XXXX   ",
+                "   XXXX   ",
+                "   XXXX   ",
+                "   XXXX   "
+            ],
+            cactusLarge: [
+                "     XXXX     ",
+                "    XXXXXX    ",
+                "    XXXXXX    ",
+                " X  XXXXXX  X ",
+                "XXX XXXXXX XXX",
+                "XXX XXXXXX XXX",
+                "XXX XXXXXX XXX",
+                "XXXXXXXXXXXXXX",
+                " XXXXXXXXXXXX ",
+                "    XXXXXX    ",
+                "    XXXXXX    ",
+                "    XXXXXX    ",
+                "    XXXXXX    ",
+                "    XXXXXX    ",
+                "    XXXXXX    ",
+                "    XXXXXX    ",
+                "    XXXXXX    ",
+                "    XXXXXX    "
+            ],
+            ptero1: [
+                "      XX          ",
+                "     XXXX         ",
+                "    XXXXXX        ",
+                "   XXXXXXXX       ",
+                "  XXXXXXXXXX      ",
+                " XXXXXXXXXXXXXXXX ",
+                "XXXXXXXXXXXXXXXXXX",
+                "   XXXXXXXXXXXX   ",
+                "     XXXXXXXX     ",
+                "                  ",
+                "                  "
+            ],
+            ptero2: [
+                "                  ",
+                "                  ",
+                "                  ",
+                " XXXXXXXXXXXXXXXX ",
+                "XXXXXXXXXXXXXXXXXX",
+                "   XXXXXXXXXXXX   ",
+                "     XXXXXXXX     ",
+                "      XXXXXX      ",
+                "       XXXX       ",
+                "        XX        ",
+                "                  "
+            ],
+            cloud: [
+                "       XXXXXX       ",
+                "     XXXXXXXXXX     ",
+                "   XXXXXXXXXXXXXX   ",
+                " XXXXXXXXXXXXXXXXXX ",
+                "XXXXXXXXXXXXXXXXXXXX"
+            ],
+            restartBtn: [
+                "    XXXXXXXX    ",
+                "  XX        XX  ",
+                " X            X ",
+                "X   XXXXXXX    X",
+                "X  XX     XX   X",
+                "X  XX          X",
+                "X  XXXXXX      X",
+                "X  XX          X",
+                "X  XX     XX   X",
+                "X   XXXXXXX    X",
+                " X            X ",
+                "  XX        XX  ",
+                "    XXXXXXXX    "
+            ]
+        };
+
+        /**
+         * ============================================================================
+         * ГЛАВНЫЙ КЛАСС ИГРЫ И ЧЕЛОВЕКОПОДОБНОГО АВТОПИЛОТА
+         * ============================================================================
+         */
+        class AutoDinoGame {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.sound = new DinoSoundEngine();
+
+                // Логические размеры координатной сетки
+                this.width = 680;
+                this.height = 200;
+                this.groundY = 172;
+
+                // Режимы и состояние
+                this.skillMode = 'human'; // 'novice' | 'human' | 'pro' | 'manual'
+                this.isAuto = true;
+                this.autoRestart = true;
+                this.intentionalFailActive = false;
+
+                this.isGameOver = false;
+                this.score = 0;
+                this.highScore = 0;
+                try {
+                    this.highScore = parseInt(localStorage.getItem('chrome_dino_hi') || '0', 10) || 0;
+                } catch (e) {}
+                this.lastMilestone = 0;
+
+                // Физика игры
+                this.baseSpeed = 6.0;
+                this.speed = this.baseSpeed;
+                this.maxSpeed = 13.0;
+                this.gravity = 0.62;
+                this.jumpVelocity = -11.5;
+
+                // Смена дня и ночи
+                this.isNight = false;
+                this.stars = [];
+
+                // Динозаврик
+                this.dino = {
+                    x: 34,
+                    y: this.groundY - 38,
+                    vy: 0,
+                    width: 36,
+                    height: 38,
+                    isJumping: false,
+                    isDucking: false,
+                    animFrame: 0,
+                    animTimer: 0
+                };
+
+                // Окружение и препятствия
+                this.obstacles = [];
+                this.clouds = [];
+                this.groundBumps = [];
+                this.nextObstacleTimer = 55;
+
+                // Состояние "живого человека"
+                this.focusPhase = Math.random() * Math.PI * 2;
+                this.aiState = {
+                    targetObstacleId: null,
+                    plannedJumpDist: 0,
+                    plannedHoldFrames: 10,
+                    holdFramesRemaining: 0,
+                    duckTimer: 0,
+                    duckDelayFrames: 0,
+                    pendingDuckFrames: 0,
+                    willMissPtero: false,
+                    panicJumpTriggered: false
+                };
+
+                this.autoRestartTimeout = null;
+                this.lastTime = 0;
+                this.onStatusChange = null;
+
+                this.initWorld();
+                this.bindEvents();
+                this.resize();
+            }
+
+            initWorld() {
+                this.groundBumps = [];
+                for (let i = 0; i < 36; i++) {
+                    this.groundBumps.push({
+                        x: Math.random() * 800,
+                        w: Math.random() > 0.72 ? 6 : 2,
+                        yOffset: Math.random() > 0.5 ? 4 : 8
+                    });
+                }
+
+                this.clouds = [];
+                for (let i = 0; i < 3; i++) {
+                    this.clouds.push({
+                        x: 130 + i * 210 + Math.random() * 60,
+                        y: 30 + Math.random() * 45,
+                        speedMult: 0.2 + Math.random() * 0.08
+                    });
+                }
+
+                this.stars = [];
+                for (let i = 0; i < 14; i++) {
+                    this.stars.push({
+                        x: Math.random() * 750,
+                        y: 18 + Math.random() * 70,
+                        size: Math.random() > 0.6 ? 2 : 1
+                    });
+                }
+            }
+
+            resize() {
+                const container = this.canvas.parentElement;
+                if (!container) return;
+                const dpr = window.devicePixelRatio || 1;
+                const rect = container.getBoundingClientRect();
+                const w = Math.max(300, rect.width);
+                const h = Math.max(150, rect.height);
+
+                this.canvas.width = Math.round(w * dpr);
+                this.canvas.height = Math.round(h * dpr);
+
+                this.height = 200;
+                this.width = Math.max(340, Math.round((w / h) * this.height));
+                this.groundY = 172;
+
+                this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+                const scale = this.canvas.height / this.height;
+                this.ctx.scale(scale, scale);
+
+                if (!this.dino.isJumping) {
+                    this.dino.y = this.groundY - this.dino.height;
+                }
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => this.resize());
+
+                window.addEventListener('keydown', (e) => {
+                    if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+                        e.preventDefault();
+
+                        if (this.isGameOver) {
+                            this.restart();
+                            return;
+                        }
+
+                        if (e.code === 'Space' || e.code === 'ArrowUp') {
+                            this.jump(true);
+                        } else if (e.code === 'ArrowDown') {
+                            this.setDuck(true);
+                        }
+                    }
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    if (e.code === 'Space' || e.code === 'ArrowUp') {
+                        this.cutJump();
+                    } else if (e.code === 'ArrowDown') {
+                        this.setDuck(false);
+                    }
+                });
+
+                this.canvas.addEventListener('pointerdown', (e) => {
+                    // Игнорируем тройной клик, так как он открывает секретное меню
+                    if (e.detail >= 3) return;
+                    if (this.isGameOver) {
+                        this.restart();
+                        return;
+                    }
+                    if (!this.isAuto) {
+                        this.jump(true);
+                    }
+                });
+
+                this.canvas.addEventListener('pointerup', () => {
+                    if (!this.isAuto) {
+                        this.cutJump();
+                    }
+                });
+            }
+
+            notifyStatus() {
+                if (typeof this.onStatusChange === 'function') {
+                    this.onStatusChange();
+                }
+            }
+
+            setSkillMode(mode) {
+                this.skillMode = mode;
+                this.isAuto = mode !== 'manual';
+                this.aiState.targetObstacleId = null;
+
+                if (this.isAuto) {
+                    this.setDuck(false);
+                    if (this.isGameOver && this.autoRestart) {
+                        this.restart();
+                    }
+                }
+                this.notifyStatus();
+            }
+
+            triggerIntentionalFail() {
+                if (this.isGameOver) return;
+                this.intentionalFailActive = true;
+                this.aiState.panicJumpTriggered = false;
+                this.notifyStatus();
+            }
+
+            toggleStopCrane() {
+                if (this.isAuto || this.autoRestart) {
+                    // Полная остановка автопилота и авто-рестарта
+                    this.isAuto = false;
+                    this.autoRestart = false;
+                    this.intentionalFailActive = false;
+                    this.setDuck(false);
+                    if (this.autoRestartTimeout) {
+                        clearTimeout(this.autoRestartTimeout);
+                        this.autoRestartTimeout = null;
+                    }
+                } else {
+                    // Возврат в обычный режим
+                    if (this.skillMode === 'manual') {
+                        this.skillMode = 'human';
+                    }
+                    this.isAuto = true;
+                    this.autoRestart = true;
+                    this.intentionalFailActive = false;
+                    if (this.isGameOver) {
+                        this.restart();
+                    }
+                }
+                this.notifyStatus();
+            }
+
+            toggleNightMode(forceState) {
+                this.isNight = typeof forceState === 'boolean' ? forceState : !this.isNight;
+                if (this.isNight) {
+                    document.body.classList.add('night-mode');
+                } else {
+                    document.body.classList.remove('night-mode');
+                }
+            }
+
+            restart() {
+                if (this.autoRestartTimeout) {
+                    clearTimeout(this.autoRestartTimeout);
+                    this.autoRestartTimeout = null;
+                }
+
+                this.isGameOver = false;
+                this.intentionalFailActive = false;
+                this.score = 0;
+                this.lastMilestone = 0;
+                this.speed = this.baseSpeed;
+                this.obstacles = [];
+                this.nextObstacleTimer = 48 + Math.floor(Math.random() * 22);
+
+                this.dino.y = this.groundY - 38;
+                this.dino.vy = 0;
+                this.dino.isJumping = false;
+                this.dino.isDucking = false;
+                this.dino.height = 38;
+
+                this.focusPhase = Math.random() * Math.PI * 2;
+                this.aiState.targetObstacleId = null;
+                this.aiState.duckTimer = 0;
+                this.aiState.duckDelayFrames = 0;
+                this.aiState.pendingDuckFrames = 0;
+                this.aiState.panicJumpTriggered = false;
+
+                if (this.isNight) {
+                    this.toggleNightMode(false);
+                }
+                this.notifyStatus();
+            }
+
+            jump(isHighJump = true) {
+                if (!this.dino.isJumping && !this.isGameOver) {
+                    this.dino.isDucking = false;
+                    this.dino.height = 38;
+                    this.dino.isJumping = true;
+                    this.dino.vy = isHighJump ? this.jumpVelocity : this.jumpVelocity * 0.84;
+                    this.sound.playJump();
+                }
+            }
+
+            cutJump() {
+                if (this.dino.isJumping && this.dino.vy < -4.5) {
+                    this.dino.vy = -4.5;
+                }
+            }
+
+            setDuck(duck) {
+                if (this.isGameOver) return;
+                if (duck && !this.dino.isJumping) {
+                    this.dino.isDucking = true;
+                    this.dino.height = 22;
+                    this.dino.y = this.groundY - 22;
+                } else if (!duck && this.dino.isDucking) {
+                    this.dino.isDucking = false;
+                    this.dino.height = 38;
+                    this.dino.y = this.groundY - 38;
+                }
+            }
+
+            /**
+             * ============================================================================
+             * ЧЕЛОВЕКОПОДОБНЫЙ ИНТЕЛЛЕКТ (С ЕСТЕСТВЕННЫМИ ОШИБКАМИ И СПЕЦ-ФЕЙЛОМ)
+             * ============================================================================
+             */
+            updateAI() {
+                if (!this.isAuto || this.isGameOver) return;
+
+                // Поиск ближайшего и следующего препятствий
+                const dinoFront = this.dino.x + this.dino.width;
+                let nearest = null;
+                let secondNearest = null;
+
+                for (let obs of this.obstacles) {
+                    if (obs.x + obs.width > this.dino.x + 4) {
+                        if (!nearest) {
+                            nearest = obs;
+                        } else if (!secondNearest) {
+                            secondNearest = obs;
+                            break;
+                        }
+                    }
+                }
+
+                // Режим контролируемой ошибки (по нажатию F):
+                // Бот либо пропускает ближайшее препятствие, либо делает панический ранний прыжок
+                if (this.intentionalFailActive) {
+                    if (this.dino.isDucking) {
+                        this.setDuck(false);
+                    }
+                    if (nearest && !this.aiState.panicJumpTriggered) {
+                        const dist = nearest.x - dinoFront;
+                        if (dist > this.speed * 19 && dist < this.speed * 25 && !this.dino.isJumping) {
+                            this.aiState.panicJumpTriggered = true;
+                            this.jump(true);
+                            setTimeout(() => this.cutJump(), 75);
+                        }
+                    }
+                    return;
+                }
+
+                // Плавная волна концентрации внимания человека во время звонка
+                this.focusPhase += 0.011;
+                const attentionWave = Math.sin(this.focusPhase); // -1 (отвлекся) .. +1 (собран)
+
+                const profiles = {
+                    novice: {
+                        jitter: 48,
+                        mistakeProb: 0.14,
+                        lateBias: -8,
+                        pteroPanicProb: 0.34,
+                        fastDropProb: 0.04
+                    },
+                    human: {
+                        jitter: 33,
+                        mistakeProb: 0.068,
+                        lateBias: -3,
+                        pteroPanicProb: 0.18,
+                        fastDropProb: 0.22
+                    },
+                    pro: {
+                        jitter: 18,
+                        mistakeProb: 0.024,
+                        lateBias: 0,
+                        pteroPanicProb: 0.06,
+                        fastDropProb: 0.52
+                    }
+                };
+                const prof = profiles[this.skillMode] || profiles.human;
+
+                // Задержка реакции перед приседанием под птеродактилем
+                if (this.aiState.duckDelayFrames > 0) {
+                    this.aiState.duckDelayFrames--;
+                    if (this.aiState.duckDelayFrames === 0 && this.aiState.pendingDuckFrames > 0) {
+                        this.aiState.duckTimer = this.aiState.pendingDuckFrames;
+                        this.aiState.pendingDuckFrames = 0;
+                    }
+                }
+
+                if (this.aiState.duckTimer > 0) {
+                    this.aiState.duckTimer--;
+                    this.setDuck(true);
+                    return;
+                } else if (this.dino.isDucking) {
+                    this.setDuck(false);
+                }
+
+                if (!nearest) return;
+
+                // Оценка нового препятствия человеком
+                if (this.aiState.targetObstacleId !== nearest.id) {
+                    this.aiState.targetObstacleId = nearest.id;
+                    this.aiState.willMissPtero = false;
+
+                    const speedPenalty = Math.max(0, (this.speed - 7.2) * 0.016);
+                    const distractionMult = attentionWave < -0.45 ? 1.5 : 1.0;
+                    const effectiveMistakeProb = Math.min(0.32, (prof.mistakeProb + speedPenalty) * distractionMult);
+                    const effectiveJitter = prof.jitter * (attentionWave < 0 ? 1.25 : 0.9);
+
+                    const humanError = ((Math.random() + Math.random() - 1) * effectiveJitter) + prof.lateBias;
+                    const idealDist = (this.speed * 13.4) + (nearest.width * 0.22);
+                    let finalJumpDist = idealDist + humanError;
+
+                    // Естественный сбой человека (задумался / моргнул / дернулся рано)
+                    if (Math.random() < effectiveMistakeProb) {
+                        const roll = Math.random();
+                        if (roll < 0.48) {
+                            // Запоздалый прыжок
+                            finalJumpDist = idealDist - (24 + Math.random() * 20);
+                        } else if (roll < 0.85) {
+                            // Слишком ранний прыжок
+                            finalJumpDist = idealDist + (38 + Math.random() * 26);
+                        } else {
+                            // Прозевал птеродактиля
+                            this.aiState.willMissPtero = true;
+                        }
+                    }
+
+                    this.aiState.plannedJumpDist = Math.max(22, finalJumpDist);
+
+                    const gapToNext = secondNearest ? (secondNearest.x - (nearest.x + nearest.width)) : 999;
+                    const needsLongJump = nearest.width > 40 || gapToNext < 125;
+
+                    if (needsLongJump) {
+                        this.aiState.plannedHoldFrames = 14 + Math.floor(Math.random() * 6);
+                    } else {
+                        // Люди часто передерживают пробел даже на одиночном маленьком кактусе
+                        const overhold = Math.random() < 0.46;
+                        this.aiState.plannedHoldFrames = overhold
+                            ? (11 + Math.floor(Math.random() * 5))
+                            : (5 + Math.floor(Math.random() * 4));
+                    }
+                }
+
+                const distToObstacle = nearest.x - dinoFront;
+
+                // Реакция на птеродактилей
+                if (nearest.type === 'ptero') {
+                    if (nearest.altitude === 'high') {
+                        // Иногда человек пугается даже высокого птеродактиля и приседает
+                        if (distToObstacle < this.speed * 11 && distToObstacle > 10 && Math.random() < 0.014) {
+                            this.aiState.duckTimer = 14;
+                            this.setDuck(true);
+                        }
+                        return;
+                    }
+
+                    if (nearest.altitude === 'mid') {
+                        if (this.aiState.willMissPtero) return;
+
+                        if (distToObstacle < this.speed * 16 && distToObstacle > -nearest.width - 10) {
+                            // На скорости человек может запаниковать и прыгнуть вместо приседания
+                            if (Math.random() < prof.pteroPanicProb && !this.dino.isJumping && distToObstacle > this.speed * 9) {
+                                this.jump(true);
+                                this.aiState.holdFramesRemaining = 6;
+                                return;
+                            }
+
+                            if (!this.dino.isDucking && this.aiState.duckDelayFrames === 0 && this.aiState.pendingDuckFrames === 0) {
+                                this.aiState.duckDelayFrames = 2 + Math.floor(Math.random() * 5);
+                                this.aiState.pendingDuckFrames = Math.ceil((nearest.width + 38) / this.speed) + Math.floor(Math.random() * 8);
+                            }
+                            return;
+                        }
+                    }
+                }
+
+                // Выполнение прыжка
+                if (!this.dino.isJumping && distToObstacle <= this.aiState.plannedJumpDist && distToObstacle > -12) {
+                    this.jump(true);
+                    this.aiState.holdFramesRemaining = this.aiState.plannedHoldFrames;
+                }
+
+                // Контроль высоты прыжка в воздухе
+                if (this.dino.isJumping) {
+                    if (this.aiState.holdFramesRemaining > 0) {
+                        this.aiState.holdFramesRemaining--;
+                        if (this.aiState.holdFramesRemaining === 0) {
+                            this.cutJump();
+                        }
+                    }
+
+                    if (
+                        nearest.x + nearest.width < this.dino.x - 12 &&
+                        this.dino.vy > 0.8 &&
+                        attentionWave > 0.25 &&
+                        Math.random() < prof.fastDropProb * 0.14
+                    ) {
+                        this.dino.vy += 0.65;
+                    }
+                }
+            }
+
+            spawnObstacle() {
+                const canSpawnPtero = this.score > 250 && Math.random() < 0.28;
+                const id = Date.now() + Math.random();
+
+                if (canSpawnPtero) {
+                    const altitudes = ['low', 'mid', 'high'];
+                    const alt = altitudes[Math.floor(Math.random() * altitudes.length)];
+                    let yPos = this.groundY - 24;
+                    if (alt === 'mid') yPos = this.groundY - 46;
+                    if (alt === 'high') yPos = this.groundY - 72;
+
+                    this.obstacles.push({
+                        id,
+                        type: 'ptero',
+                        altitude: alt,
+                        x: this.width + 20,
+                        y: yPos,
+                        width: 36,
+                        height: 22,
+                        animTimer: 0,
+                        frame: 0
+                    });
+                } else {
+                    const isLarge = Math.random() > 0.45;
+                    const count = this.score > 150
+                        ? (Math.random() > 0.65 ? 3 : (Math.random() > 0.4 ? 2 : 1))
+                        : (Math.random() > 0.6 ? 2 : 1);
+                    const singleW = isLarge ? 26 : 18;
+                    const singleH = isLarge ? 36 : 28;
+                    const gap = 2;
+
+                    this.obstacles.push({
+                        id,
+                        type: isLarge ? 'cactusLarge' : 'cactusSmall',
+                        count,
+                        singleW,
+                        x: this.width + 20,
+                        y: this.groundY - singleH,
+                        width: count * singleW + (count - 1) * gap,
+                        height: singleH
+                    });
+                }
+
+                const minGap = Math.max(48, Math.round(68 - this.speed * 1.6));
+                const maxGap = Math.max(85, Math.round(125 - this.speed * 2));
+                this.nextObstacleTimer = minGap + Math.floor(Math.random() * (maxGap - minGap));
+            }
+
+            update() {
+                if (this.isGameOver) return;
+
+                if (this.speed < this.maxSpeed) {
+                    this.speed += 0.00085;
+                }
+
+                this.score += this.speed * 0.045;
+                const currentIntScore = Math.floor(this.score);
+
+                if (currentIntScore > 0 && Math.floor(currentIntScore / 100) > this.lastMilestone) {
+                    this.lastMilestone = Math.floor(currentIntScore / 100);
+                    this.sound.playScore();
+                }
+
+                const cycle = Math.floor(currentIntScore / 700) % 2 === 1;
+                if (cycle !== this.isNight) {
+                    this.toggleNightMode(cycle);
+                }
+
+                this.updateAI();
+
+                if (this.dino.isJumping) {
+                    this.dino.y += this.dino.vy;
+                    this.dino.vy += this.gravity;
+
+                    const floorY = this.groundY - this.dino.height;
+                    if (this.dino.y >= floorY) {
+                        this.dino.y = floorY;
+                        this.dino.vy = 0;
+                        this.dino.isJumping = false;
+                    }
+                }
+
+                this.dino.animTimer++;
+                if (this.dino.animTimer >= 5) {
+                    this.dino.animTimer = 0;
+                    this.dino.animFrame = this.dino.animFrame === 0 ? 1 : 0;
+                }
+
+                for (let bump of this.groundBumps) {
+                    bump.x -= this.speed;
+                    if (bump.x < -10) {
+                        bump.x = this.width + Math.random() * 60;
+                    }
+                }
+
+                for (let cloud of this.clouds) {
+                    cloud.x -= this.speed * cloud.speedMult;
+                    if (cloud.x < -50) {
+                        cloud.x = this.width + 40 + Math.random() * 100;
+                        cloud.y = 28 + Math.random() * 50;
+                    }
+                }
+
+                if (this.isNight) {
+                    for (let star of this.stars) {
+                        star.x -= this.speed * 0.05;
+                        if (star.x < 0) star.x = this.width;
+                    }
+                }
+
+                this.nextObstacleTimer--;
+                if (this.nextObstacleTimer <= 0) {
+                    this.spawnObstacle();
+                }
+
+                for (let i = this.obstacles.length - 1; i >= 0; i--) {
+                    const obs = this.obstacles[i];
+                    obs.x -= this.speed;
+
+                    if (obs.type === 'ptero') {
+                        obs.animTimer++;
+                        if (obs.animTimer >= 10) {
+                            obs.animTimer = 0;
+                            obs.frame = obs.frame === 0 ? 1 : 0;
+                        }
+                    }
+
+                    const padX = 7;
+                    const padY = 5;
+                    const dBox = {
+                        x: this.dino.x + padX,
+                        y: this.dino.y + padY,
+                        w: this.dino.width - padX * 2,
+                        h: this.dino.height - padY * 2
+                    };
+                    const oBox = {
+                        x: obs.x + 4,
+                        y: obs.y + 4,
+                        w: obs.width - 8,
+                        h: obs.height - 6
+                    };
+
+                    if (
+                        dBox.x < oBox.x + oBox.w &&
+                        dBox.x + dBox.w > oBox.x &&
+                        dBox.y < oBox.y + oBox.h &&
+                        dBox.y + dBox.h > oBox.y
+                    ) {
+                        this.handleGameOver();
+                        return;
+                    }
+
+                    if (obs.x + obs.width < -30) {
+                        this.obstacles.splice(i, 1);
+                    }
+                }
+            }
+
+            handleGameOver() {
+                this.isGameOver = true;
+                this.intentionalFailActive = false;
+                this.sound.playGameOver();
+
+                const finalScore = Math.floor(this.score);
+                if (finalScore > this.highScore) {
+                    this.highScore = finalScore;
+                    try {
+                        localStorage.setItem('chrome_dino_hi', this.highScore.toString());
+                    } catch (e) {}
+                }
+
+                this.notifyStatus();
+
+                // Естественная человеческая пауза после проигрыша (от 1.4 до 3.8 секунд)
+                if (this.isAuto && this.autoRestart) {
+                    const humanPauseMs = 1400 + Math.floor(Math.random() * 2400);
+                    this.autoRestartTimeout = setTimeout(() => {
+                        if (this.isAuto && this.autoRestart && this.isGameOver) {
+                            this.restart();
+                        }
+                    }, humanPauseMs);
+                }
+            }
+
+            drawSprite(matrix, x, y, pixelSize, color) {
+                this.ctx.fillStyle = color;
+                for (let r = 0; r < matrix.length; r++) {
+                    const row = matrix[r];
+                    for (let c = 0; c < row.length; c++) {
+                        if (row[c] === 'X') {
+                            this.ctx.fillRect(
+                                Math.round(x + c * pixelSize),
+                                Math.round(y + r * pixelSize),
+                                pixelSize,
+                                pixelSize
+                            );
+                        }
+                    }
+                }
+            }
+
+            draw() {
+                const mainColor = this.isNight ? '#e8eaed' : '#535353';
+                const subtleColor = this.isNight ? '#9aa0a6' : '#8e8e8e';
+                const cloudColor = this.isNight ? '#3c4043' : '#dcdcdc';
+
+                this.ctx.clearRect(0, 0, this.width, this.height);
+
+                // Ночное небо
+                if (this.isNight) {
+                    this.ctx.fillStyle = '#9aa0a6';
+                    for (let star of this.stars) {
+                        this.ctx.fillRect(Math.round(star.x), Math.round(star.y), star.size, star.size);
+                    }
+                    this.ctx.beginPath();
+                    this.ctx.arc(this.width - 170, 42, 10, 0, Math.PI * 2);
+                    this.ctx.fillStyle = '#dadce0';
+                    this.ctx.fill();
+                    this.ctx.beginPath();
+                    this.ctx.arc(this.width - 165, 39, 9, 0, Math.PI * 2);
+                    this.ctx.fillStyle = '#202124';
+                    this.ctx.fill();
+                }
+
+                // Облака
+                for (let cloud of this.clouds) {
+                    this.drawSprite(SPRITES.cloud, cloud.x, cloud.y, 2, cloudColor);
+                }
+
+                // Земля
+                this.ctx.fillStyle = mainColor;
+                this.ctx.fillRect(0, this.groundY, this.width, 1.5);
+                for (let bump of this.groundBumps) {
+                    this.ctx.fillRect(Math.round(bump.x), this.groundY + bump.yOffset, bump.w, 1.5);
+                }
+
+                // Препятствия
+                for (let obs of this.obstacles) {
+                    if (obs.type === 'ptero') {
+                        const sprite = obs.frame === 0 ? SPRITES.ptero1 : SPRITES.ptero2;
+                        this.drawSprite(sprite, obs.x, obs.y, 2, mainColor);
+                    } else {
+                        const sprite = obs.type === 'cactusLarge' ? SPRITES.cactusLarge : SPRITES.cactusSmall;
+                        for (let c = 0; c < obs.count; c++) {
+                            this.drawSprite(sprite, obs.x + c * (obs.singleW + 2), obs.y, 2, mainColor);
+                        }
+                    }
+                }
+
+                // Динозаврик
+                let dinoSprite = SPRITES.dinoJump;
+                let drawY = this.dino.y;
+
+                if (this.isGameOver) {
+                    dinoSprite = SPRITES.dinoCrash;
+                    if (this.dino.isDucking) {
+                        drawY = this.groundY - 38;
+                    }
+                } else if (this.dino.isJumping) {
+                    dinoSprite = SPRITES.dinoJump;
+                } else if (this.dino.isDucking) {
+                    dinoSprite = this.dino.animFrame === 0 ? SPRITES.dinoDuck1 : SPRITES.dinoDuck2;
+                    drawY = this.groundY - 36;
+                } else {
+                    dinoSprite = this.dino.animFrame === 0 ? SPRITES.dinoRun1 : SPRITES.dinoRun2;
+                }
+
+                this.drawSprite(dinoSprite, this.dino.x, drawY, 2, mainColor);
+
+                // Счетчик очков HI и текущий счет
+                this.ctx.font = 'bold 14px "Courier New", Courier, monospace';
+                this.ctx.textAlign = 'right';
+
+                const scoreStr = String(Math.floor(this.score)).padStart(5, '0');
+                const hiStr = String(this.highScore).padStart(5, '0');
+
+                const currentHundreds = Math.floor(this.score / 100);
+                const remainder = this.score % 100;
+                const isFlashing = currentHundreds > 0 && remainder < 18 && Math.floor(remainder / 3) % 2 === 0;
+
+                if (!isFlashing) {
+                    this.ctx.fillStyle = mainColor;
+                    this.ctx.fillText(scoreStr, this.width - 14, 28);
+                }
+
+                if (this.highScore > 0) {
+                    this.ctx.fillStyle = subtleColor;
+                    this.ctx.fillText(`HI ${hiStr}`, this.width - 74, 28);
+                }
+
+                // Экран G A M E  O V E R
+                if (this.isGameOver) {
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillStyle = mainColor;
+                    this.ctx.font = 'bold 17px "Courier New", Courier, monospace';
+                    this.ctx.fillText('G A M E   O V E R', this.width / 2, 82);
+
+                    const btnX = this.width / 2 - 16;
+                    const btnY = 98;
+                    this.drawSprite(SPRITES.restartBtn, btnX, btnY, 2, mainColor);
+                }
+            }
+
+            loop(timestamp) {
+                if (!this.lastTime) this.lastTime = timestamp;
+                const elapsed = timestamp - this.lastTime;
+
+                if (elapsed >= 15.5) {
+                    this.lastTime = timestamp - (elapsed % 15.5);
+                    this.update();
+                    this.draw();
+                }
+
+                requestAnimationFrame((t) => this.loop(t));
+            }
+        }
+
+        /**
+         * ============================================================================
+         * ИНИЦИАЛИЗАЦИЯ И СКРЫТЫЕ ГОРЯЧИЕ КЛАВИШИ (EN / RU РАСКЛАДКИ)
+         * ============================================================================
+         */
+        window.onload = function () {
+            const game = new AutoDinoGame('dinoCanvas');
+            requestAnimationFrame((t) => game.loop(t));
+
+            const stealthModal = document.getElementById('stealthModal');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const statusDot = document.getElementById('statusDot');
+            const modalStatusTitle = document.getElementById('modalStatusTitle');
+
+            const skillButtons = document.querySelectorAll('.skill-btn');
+            const triggerFailBtn = document.getElementById('triggerFailBtn');
+            const stopCraneBtn = document.getElementById('stopCraneBtn');
+            const autoRestartBtn = document.getElementById('autoRestartBtn');
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+            function syncUI() {
+                // Обновление индикатора состояния в модалке
+                if (game.intentionalFailActive) {
+                    statusDot.className = 'status-dot failing';
+                    modalStatusTitle.textContent = 'Автопилот: Провокация ошибки...';
+                } else if (!game.isAuto && !game.autoRestart) {
+                    statusDot.className = 'status-dot paused';
+                    modalStatusTitle.textContent = 'Автопилот: Остановлен (Стоп-кран)';
+                } else if (!game.isAuto) {
+                    statusDot.className = 'status-dot paused';
+                    modalStatusTitle.textContent = 'Режим: Ручное управление';
+                } else {
+                    statusDot.className = 'status-dot';
+                    modalStatusTitle.textContent = 'Автопилот: Активен';
+                }
+
+                // Кнопки уровня
+                skillButtons.forEach((btn) => {
+                    const mode = btn.getAttribute('data-skill');
+                    if (game.isAuto && mode === game.skillMode) {
+                        btn.classList.add('active');
+                    } else if (!game.isAuto && mode === 'manual') {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+
+                // Кнопка авто-рестарта
+                if (game.autoRestart) {
+                    autoRestartBtn.classList.add('active-toggle');
+                    autoRestartBtn.textContent = '🔄 Авто-рестарт: Вкл';
+                } else {
+                    autoRestartBtn.classList.remove('active-toggle');
+                    autoRestartBtn.textContent = '⏸ Авто-рестарт: Выкл';
+                }
+            }
+
+            game.onStatusChange = syncUI;
+
+            function toggleStealthModal(forceClose = false) {
+                if (forceClose) {
+                    stealthModal.classList.add('hidden-modal');
+                } else {
+                    syncUI();
+                    stealthModal.classList.toggle('hidden-modal');
+                }
+            }
+
+            // Глобальные горячие клавиши (проверяем и event.code, и event.key для любой раскладки)
+            window.addEventListener('keydown', (e) => {
+                const keyLower = (e.key || '').toLowerCase();
+
+                // Shift + H (Р на русской раскладке) -> Открыть/скрыть панель
+                if (e.shiftKey && (e.code === 'KeyH' || keyLower === 'h' || keyLower === 'р')) {
+                    e.preventDefault();
+                    toggleStealthModal();
+                    return;
+                }
+
+                // Esc -> Закрыть панель
+                if (e.code === 'Escape' && !stealthModal.classList.contains('hidden-modal')) {
+                    e.preventDefault();
+                    toggleStealthModal(true);
+                    return;
+                }
+
+                // F или Shift + F (А на русской раскладке) или Numpad 1 -> Специально ошибиться
+                if (
+                    e.code === 'KeyF' ||
+                    e.code === 'Numpad1' ||
+                    keyLower === 'f' ||
+                    keyLower === 'а'
+                ) {
+                    e.preventDefault();
+                    game.triggerIntentionalFail();
+                    return;
+                }
+
+                // P или Shift + P (З на русской раскладке) -> Стоп-кран (полная остановка)
+                if (
+                    e.code === 'KeyP' ||
+                    keyLower === 'p' ||
+                    keyLower === 'з'
+                ) {
+                    e.preventDefault();
+                    game.toggleStopCrane();
+                    return;
+                }
+            });
+
+            // Тройной клик по игровому полю -> Открыть/скрыть панель
+            document.getElementById('dinoCanvas').addEventListener('click', (e) => {
+                if (e.detail === 3) {
+                    toggleStealthModal();
+                }
+            });
+
+            closeModalBtn.addEventListener('click', () => toggleStealthModal(true));
+
+            skillButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.getAttribute('data-skill');
+                    game.setSkillMode(mode);
+                });
+            });
+
+            triggerFailBtn.addEventListener('click', () => {
+                game.triggerIntentionalFail();
+                toggleStealthModal(true);
+            });
+
+            stopCraneBtn.addEventListener('click', () => {
+                game.toggleStopCrane();
+            });
+
+            autoRestartBtn.addEventListener('click', () => {
+                game.autoRestart = !game.autoRestart;
+                syncUI();
+            });
+
+            soundToggleBtn.addEventListener('click', () => {
+                const isOn = game.sound.toggle();
+                soundToggleBtn.textContent = isOn ? '🔊 Звук: Вкл' : '🔇 Звук: Выкл';
+            });
+
+            syncUI();
+        };
+    </script>
+</body>
+</html>
